@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Infinite Pac-Man (Ultimate Visual Upgrade)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        /* --- Root Variables for Easy Theming --- */
+        :root {
+            --pacman-yellow-bright: #FFEB3B; 
+            --pacman-yellow-base: #FDD835;  
+            --pacman-yellow-dark: #FBC02D;   
+            --pacman-eye-color: #333;
+            --pacman-eye-highlight: #fff;
+
+            --wall-blue-bright: #42A5F5; 
+            --wall-blue-base: #2196F3;   
+            --wall-blue-dark: #1976D2;    
+            --wall-glow-color: rgba(66, 165, 245, 0.5); 
+
+            --path-dark: #0F0F0F; 
+            --warp-path-color: #5C6BC0; 
+            --ghost-box-border-color: #FF4081; 
+
+            --dot-color-base: #FFFFFF;
+            --dot-color-glow: rgba(255, 255, 255, 0.7);
+
+            --ghost-red: #E53935;
+            --ghost-pink: #EC407A;
+            --ghost-orange: #FFB300;
+            --ghost-cyan: #00BCD4;
+            --ghost-green: #66BB6A;
+
+            --ghost-eye-white: #FFFFFF;
+            --ghost-eye-blue: #2196F3; 
+            --ghost-eye-highlight: rgba(255, 255, 255, 0.7);
+
+            --text-color: #E0E0E0; 
+            --console-bg: rgba(0, 0, 0, 0.95);
+            --console-border: #8BC34A; 
+            --console-text-info: #A5D6A7; 
+            --console-text-warn: #FFD54F; 
+            --console-text-error: #FF8A65; 
+        }
+
+        /* --- Global Body & Font --- */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background: linear-gradient(to bottom right, #000000, #1a1a1a, #000000); 
+            font-family: 'Press Start 2P', cursive, monospace; 
+            flex-direction: column;
+            overflow: hidden; 
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            color: var(--text-color);
+        }
+
+        /* --- Game Container --- */
+        #game-container {
+            border: 8px solid var(--wall-blue-bright); 
+            border-radius: 10px; 
+            background-color: var(--path-dark);
+            display: grid;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8), inset 0 0 15px rgba(255, 255, 255, 0.05); 
+            position: relative;
+            transform: perspective(1000px) rotateX(5deg); 
+            transition: transform 0.3s ease-out;
+        }
+        #game-container:hover {
+            transform: perspective(1000px) rotateX(0deg) scale(1.01); 
+        }
+
+        /* --- Cells & Walls (SCALED UP) --- */
+        .cell {
+            width: 45px; 
+            height: 45px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden; 
+        }
+
+        .wall {
+            background: linear-gradient(to bottom, var(--wall-blue-base) 0%, var(--wall-blue-dark) 100%);
+            border: 1px solid var(--wall-blue-bright);
+            box-sizing: border-box; 
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+
+            box-shadow: 
+                inset 0 1px 0 rgba(255, 255, 255, 0.2), 
+                inset 0 -1px 0 rgba(0, 0, 0, 0.3),     
+                inset 1px 0 0 rgba(255, 255, 255, 0.1),  
+                inset -1px 0 0 rgba(0, 0, 0, 0.2),     
+                0 0 5px rgba(0, 0, 0, 0.5),             
+                0 0 10px var(--wall-glow-color);       
+            
+            &::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: 
+                    radial-gradient(circle at 20% 20%, rgba(255,255,255,0.08) 5%, transparent 20%),
+                    radial-gradient(circle at 80% 80%, rgba(0,0,0,0.1) 5%, transparent 20%),
+                    repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 3px);
+                opacity: 0.6;
+                mix-blend-mode: soft-light;
+            }
+        }
+
+        /* Paths & Warps */
+        .warp-path {
+            background-color: var(--warp-path-color) !important; 
+            box-shadow: inset 0 0 15px rgba(139, 92, 246, 0.8), 0 0 10px rgba(139, 92, 246, 0.6); 
+            animation: pulse-warp 1.5s infinite alternate;
+        }
+        @keyframes pulse-warp {
+            from { opacity: 0.8; transform: scale(1); }
+            to { opacity: 1; transform: scale(1.05); }
+        }
+
+        .ghost-box-border {
+            border: 2px dashed var(--ghost-box-border-color); 
+            box-sizing: border-box; 
+            box-shadow: inset 0 0 10px rgba(255, 64, 129, 0.4);
+        }
+        
+        /* Player (Pac-Man) SCALED UP */
+        .player {
+            width: 36px; 
+            height: 36px;
+            background: 
+                radial-gradient(circle at 70% 30%, var(--pacman-yellow-bright) 10%, var(--pacman-yellow-base) 60%, var(--pacman-yellow-dark) 100%);
+            border-radius: 50%;
+            position: absolute;
+            z-index: 10;
+            box-shadow: 
+                0 0 15px rgba(0, 0, 0, 0.6), 
+                inset 0 0 8px rgba(255, 255, 255, 0.3), 
+                inset 0 0 20px var(--pacman-yellow-bright); 
+            transition: transform 0.1s linear; 
+            
+            clip-path: polygon(100% 0%, 100% 35%, 85% 50%, 100% 65%, 100% 100%, 0% 100%, 0% 0%);
+            animation: pacman-chomp 0.2s steps(1) infinite; 
+        }
+
+        .player[data-direction="up"] { transform: rotate(-90deg); }
+        .player[data-direction="down"] { transform: rotate(90deg); }
+        .player[data-direction="left"] { transform: rotate(180deg); }
+        .player[data-direction="right"] { transform: rotate(0deg); } 
+
+        @keyframes pacman-chomp {
+            0% { clip-path: polygon(100% 0%, 100% 35%, 85% 50%, 100% 65%, 100% 100%, 0% 100%, 0% 0%); }
+            50% { clip-path: polygon(100% 0%, 100% 50%, 100% 50%, 100% 50%, 100% 100%, 0% 100%, 0% 0%); }
+            100% { clip-path: polygon(100% 0%, 100% 35%, 85% 50%, 100% 65%, 100% 100%, 0% 100%, 0% 0%); }
+        }
+        
+        .player .eye {
+            position: absolute;
+            top: 6px; 
+            left: 18px; 
+            width: 6px; 
+            height: 6px;
+            background: radial-gradient(circle at 30% 30%, var(--pacman-eye-highlight) 10%, var(--pacman-eye-color) 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+            z-index: 11;
+        }
+
+        /* Rainbow Animation */
+        @keyframes rainbow {
+            0% { background: radial-gradient(circle at 70% 30%, red 0%, darkred 100%); }
+            14% { background: radial-gradient(circle at 70% 30%, orange 0%, darkorange 100%); }
+            28% { background: radial-gradient(circle at 70% 30%, yellow 0%, goldenrod 100%); }
+            42% { background: radial-gradient(circle at 70% 30%, limegreen 0%, darkgreen 100%); }
+            56% { background: radial-gradient(circle at 70% 30%, blue 0%, darkblue 100%); }
+            70% { background: radial-gradient(circle at 70% 30%, indigo 0%, rebeccapurple 100%); }
+            84% { background: radial-gradient(circle at 70% 30%, violet 0%, darkviolet 100%); }
+            100% { background: radial-gradient(circle at 70% 30%, red 0%, darkred 100%); }
+        }
+        .rainbow {
+            animation: rainbow 0.8s linear infinite; 
+        }
+
+        /* Dots (Power-Dots) SCALED UP */
+        .dot {
+            width: 18px; 
+            height: 18px;
+            background: radial-gradient(circle at center, var(--dot-color-base) 0%, #AAA 50%, #777 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--dot-color-glow), 0 0 15px var(--dot-color-glow); 
+            position: relative;
+            z-index: 5;
+            animation: pulse-dot 1s infinite alternate ease-in-out; 
+        }
+        @keyframes pulse-dot {
+            from { transform: scale(0.8); opacity: 0.6; }
+            to { transform: scale(1.1); opacity: 1; }
+        }
+        @keyframes dot-disappear {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        .dot.eaten {
+            animation: dot-disappear 0.2s ease-in-out forwards; 
+            pointer-events: none; 
+        }
+
+        /* Ghost Styling SCALED UP */
+        .enemy {
+            width: 33px; 
+            height: 33px;
+            background: linear-gradient(to top, var(--ghost-color) 0%, var(--ghost-color) 70%, darken(var(--ghost-color), 10%) 100%);
+            border-top-left-radius: 16.5px;
+            border-top-right-radius: 16.5px;
+            position: absolute;
+            z-index: 9;
+            box-shadow: 
+                0 0 18px rgba(0,0,0,0.7), 
+                inset 0 0 10px rgba(255,255,255,0.4), 
+                0 0 10px var(--ghost-color); 
+            transition: transform 0.1s ease-out; 
+            overflow: visible; 
+
+            &::before, &::after, .enemy-leg-middle {
+                content: '';
+                position: absolute;
+                bottom: -9px; 
+                width: 12px; 
+                height: 12px;
+                background-color: var(--ghost-color);
+                border-radius: 50%;
+                z-index: -1;
+                transform: rotate(45deg); 
+                box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+            }
+            &::before { left: -3px; } 
+            &::after { right: -3px; } 
+            .enemy-leg-middle { 
+                left: 10.5px; 
+                transform: rotate(-45deg); 
+            }
+
+            .enemy-eye {
+                position: absolute;
+                top: 8px; 
+                width: 13px; 
+                height: 13px;
+                background-color: var(--ghost-eye-white);
+                border-radius: 50%;
+                box-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                overflow: hidden; 
+            }
+            .enemy-eye.left { left: 3px; } 
+            .enemy-eye.right { right: 14px; } 
+
+            .enemy-pupil {
+                width: 7px; 
+                height: 7px;
+                background-color: var(--ghost-eye-blue);
+                border-radius: 50%;
+                position: relative;
+                transform: translate(0, 0); 
+                box-shadow: inset 0 0 2px rgba(0,0,0,0.5); 
+            }
+            .enemy-pupil::after { 
+                content: '';
+                position: absolute;
+                top: 1px;
+                left: 1px;
+                width: 3px;
+                height: 3px;
+                background-color: var(--ghost-eye-highlight);
+                border-radius: 50%;
+                opacity: 0.8;
+            }
+        }
+        
+        /* Specific Ghost Colors */
+        #enemy-0 { --ghost-color: var(--ghost-red); }
+        #enemy-1 { --ghost-color: var(--ghost-pink); }
+        #enemy-2 { --ghost-color: var(--ghost-orange); }
+        #enemy-3 { --ghost-color: var(--ghost-cyan); }
+        #enemy-4 { --ghost-color: var(--ghost-green); }
+
+
+        /* --- Score Board --- */
+        #score-board {
+            color: var(--text-color);
+            font-size: 2em; 
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.4), 0 0 20px rgba(255, 255, 255, 0.2); 
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        /* --- DEBUG CONSOLE STYLES (Existing) --- */
+        #debug-console {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            z-index: 100;
+            background: var(--console-bg);
+            padding: 15px;
+            border: 3px solid var(--console-border);
+            border-radius: 8px;
+            display: none; 
+            width: 450px; 
+            box-shadow: 0 0 20px var(--console-border), inset 0 0 10px rgba(0,0,0,0.6);
+            font-size: 0.9em;
+            font-family: 'Consolas', 'Monaco', monospace; 
+            line-height: 1.4;
+            color: var(--console-text-info);
+        }
+        
+        #terminal-output {
+            height: 300px; 
+            overflow-y: auto;
+            margin-bottom: 12px;
+            padding: 10px;
+            border: 1px solid #555;
+            background: #111;
+            color: var(--console-text-info);
+            font-size: 0.8em;
+            border-radius: 4px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.8);
+        }
+        
+        .log-error { color: var(--console-text-error); font-weight: bold; }
+        .log-warn { color: var(--console-text-warn); }
+        .log-info { color: var(--console-text-info); }
+        .log-debug { color: gray; }
+
+        #debug-input {
+            background: #222;
+            color: var(--console-text-info);
+            border: 1px solid #444;
+            border-radius: 3px;
+            width: calc(100% - 20px); 
+            padding: 8px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        /* --- Level Cleared Pop-up Styles (NEW) --- */
+        #level-clear-popup {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85); 
+            z-index: 200; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        #popup-content {
+            background: linear-gradient(to bottom, #111 0%, #333 100%);
+            border: 4px solid #FFD700; 
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            color: #FFD700;
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.8), inset 0 0 10px rgba(255, 215, 0, 0.5);
+            max-width: 80%;
+            transform: scale(0.9);
+            animation: pop-in 0.3s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #popup-title {
+            font-size: 2.5em;
+            margin-top: 0;
+            color: #FFF;
+            text-shadow: 0 0 10px #FFD700;
+        }
+
+        #popup-message {
+            font-size: 1.2em;
+            margin-bottom: 30px;
+        }
+
+        #popup-button {
+            background-color: #FFD700;
+            color: #111;
+            border: none;
+            padding: 12px 30px;
+            font-family: inherit;
+            font-size: 1.1em;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        #popup-button:hover {
+            background-color: #FFF;
+            transform: scale(1.05);
+        }
+
+        @keyframes pop-in {
+            from { opacity: 0; transform: scale(0.5); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="score-board">Score: 0 | Level: 1 | Ghosts: 1</div>
+    <div id="game-container">
+        </div>
+    
+    <div id="debug-console">
+        <div id="terminal-output"></div>
+        &gt; <input type="text" id="debug-input" placeholder="Type 'help' for commands...">
+    </div>
+
+    <div id="level-clear-popup" style="display:none;">
+        <div id="popup-content">
+            <h2 id="popup-title">LEVEL CLEARED!</h2>
+            <p id="popup-message">Get ready for Level 2!</p>
+            <button id="popup-button">CONTINUE</button>
+        </div>
+    </div>
+
+    <script>
+        // --- GLOBAL VARIABLES (SCALED UP) ---
+        const container = document.getElementById('game-container');
+        const scoreBoard = document.getElementById('score-board');
+        const debugConsole = document.getElementById('debug-console');
+        const debugInput = document.getElementById('debug-input');
+        const terminalOutput = document.getElementById('terminal-output');
+
+        const levelClearPopup = document.getElementById('level-clear-popup');
+        const popupButton = document.getElementById('popup-button');
+        const popupTitle = document.getElementById('popup-title');
+        const popupMessage = document.getElementById('popup-message');
+        
+        // --- GAME PARAMETERS (SCALED UP) ---
+        const CELL_SIZE = 45; // Increased from 30px
+        const GRID_SIZE = 11; // Decreased from 15 to keep the board on screen
+        const ENEMY_SPEED = 700;
+        const MAX_GHOSTS = 5;
+        const CHASE_DISTANCE = 4;
+        const STUCK_CHECK_MOVES = 5; 
+        const STUCK_AREA_SIZE = 3; 
+
+        // Recalculate positions based on new GRID_SIZE (11)
+        const WARP_ROW = Math.floor(GRID_SIZE / 2);         
+        const WARP_COL = Math.floor(GRID_SIZE / 2);         
+        const BOX_CENTER_R = Math.floor(GRID_SIZE / 2);
+        const BOX_CENTER_C = Math.floor(GRID_SIZE / 2);
+        const BOX_SIZE = 3; 
+        
+        // --- GAME STATE VARIABLES ---
+        let isConsoleOpen = false;
+        let isNoclip = false;
+        let isInvincible = false;
+        let currentPlayerColor = 'var(--pacman-yellow-base)'; 
+        let currentPlayerDirection = 'right'; 
+
+        const COLOR_PALETTE = {
+            red: 'var(--ghost-red)', green: 'var(--ghost-green)', blue: 'var(--wall-blue-base)', yellow: 'var(--pacman-yellow-base)',
+            cyan: 'var(--ghost-cyan)', magenta: 'var(--ghost-box-border-color)', white: 'var(--dot-color-base)', black: 'var(--path-dark)',
+            orange: 'var(--ghost-orange)', lime: 'var(--ghost-green)', purple: '#800080', brown: '#A52A2A',
+            pink: 'var(--ghost-pink)', gold: '#FFD700', silver: '#C0C0C0'
+        };
+        
+        let currentMaze;
+        let score = 0;
+        let level = 1;
+        let playerPos = { r: 0, c: 0 };
+        let enemyPositions = [];
+        let enemyStates = []; 
+        let gameOver = false;
+        let enemyInterval;
+
+        // Set up CSS grid dynamically
+        if (container) {
+            container.style.gridTemplateColumns = `repeat(${GRID_SIZE}, ${CELL_SIZE}px)`;
+            container.style.gridTemplateRows = `repeat(${GRID_SIZE}, ${CELL_SIZE}px)`;
+        }
+
+
+        // --- Terminal Function ---
+        function printToTerminal(message, type = 'debug') {
+            if (!terminalOutput) return;
+
+            const time = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+            const logLine = document.createElement('div');
+            
+            logLine.classList.add(`log-${type}`);
+            logLine.textContent = `[${time}] [${type.toUpperCase()}] ${message}`;
+
+            terminalOutput.appendChild(logLine);
+            
+            terminalOutput.scrollTop = terminalOutput.scrollHeight;
+        }
+
+        // --- Maze Generation (Recursive Backtracker) ---
+        function generateMaze(rows, cols) {
+            printToTerminal('Function: generateMaze() started...', 'debug');
+            let grid = Array.from({ length: rows }, () => Array(cols).fill(1));
+            
+            function isWall(r, c) {
+                return r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] === 1;
+            }
+
+            function carve(r, c) {
+                grid[r][c] = 0; 
+                
+                const directions = [
+                    { dr: 0, dc: 2 }, { dr: 0, dc: -2 }, 
+                    { dr: 2, dc: 0 }, { dr: -2, dc: 0 }  
+                ].sort(() => Math.random() - 0.5); 
+
+                for (const dir of directions) {
+                    const nextR = r + dir.dr;
+                    const nextC = c + dir.dc;
+                    const wallR = r + dir.dr / 2;
+                    const wallC = c + dir.dc / 2;
+
+                    if (nextR > 0 && nextR < rows - 1 && nextC > 0 && nextC < cols - 1 && isWall(nextR, nextC)) {
+                        grid[wallR][wallC] = 0; 
+                        carve(nextR, nextC);
+                    }
+                }
+            }
+            
+            const startR = 1 + 2 * Math.floor(Math.random() * ((rows - 1) / 2));
+            const startC = 1 + 2 * Math.floor(Math.random() * ((cols - 1) / 2));
+            carve(startR, startC);
+
+            // Force Open ALL Warp Tunnels and Ghost Box Area...
+            grid[WARP_ROW][0] = 0; grid[WARP_ROW][1] = 0;          
+            grid[WARP_ROW][cols - 1] = 0; grid[WARP_ROW][cols - 2] = 0;   
+            grid[0][WARP_COL] = 0; grid[1][WARP_COL] = 0;          
+            grid[rows - 1][WARP_COL] = 0; grid[rows - 2][WARP_COL] = 0;   
+
+            const boxStartR = BOX_CENTER_R - Math.floor(BOX_SIZE / 2);
+            const boxStartC = BOX_CENTER_C - Math.floor(BOX_SIZE / 2);
+            for (let r = 0; r < BOX_SIZE; r++) {
+                for (let c = 0; c < BOX_SIZE; c++) {
+                    const currentR = boxStartR + r;
+                    const currentC = boxStartC + c;
+                    if (currentR >= 0 && currentR < rows && currentC >= 0 && currentC < cols) {
+                         grid[currentR][currentC] = 0; 
+                    }
+                }
+            }
+            
+            const pathCells = [];
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (grid[r][c] === 0) {
+                        pathCells.push({ r, c });
+                    }
+                }
+            }
+
+            pathCells.sort(() => Math.random() - 0.5);
+
+            const playerCells = pathCells.filter(cell => 
+                cell.r > 0 && cell.r < rows - 1 && cell.c > 0 && cell.c < cols - 1 && 
+                (cell.r < boxStartR || cell.r >= boxStartR + BOX_SIZE || cell.c < boxStartC || cell.c >= boxStartC + BOX_SIZE)
+            );
+
+            const p = playerCells.length > 0 ? playerCells.shift() : pathCells.shift();
+            grid[p.r][p.c] = 3; 
+            printToTerminal(`Player spawn at R:${p.r}, C:${p.c}`, 'info');
+
+            const ghostSpawnR = BOX_CENTER_R;
+            const ghostSpawnC = BOX_CENTER_C;
+            
+            const numGhosts = Math.min(level, MAX_GHOSTS);
+            printToTerminal(`Spawning ${numGhosts} ghost(s).`, 'info');
+
+            const initialEnemyPositions = [];
+            for (let i = 0; i < numGhosts; i++) {
+                initialEnemyPositions.push({ r: ghostSpawnR, c: ghostSpawnC });
+            }
+            
+            enemyStates = initialEnemyPositions.map((pos, index) => ({
+                r: pos.r,
+                c: pos.c,
+                delay: 3 * (ENEMY_SPEED / 1000), 
+                lastPositions: [{r: pos.r, c: pos.c}], 
+                forcedTarget: null 
+            }));
+            
+            enemyPositions = initialEnemyPositions;
+
+            grid[ghostSpawnR][ghostSpawnC] = 0;
+
+            let dotCount = 0;
+            pathCells.forEach(({ r, c }) => {
+                const isGhostBoxCell = (r >= boxStartR && r < boxStartR + BOX_SIZE && c >= boxStartC && c < boxStartC + BOX_SIZE);
+
+                if (grid[r][c] === 0 && r !== p.r && c !== p.c && !isGhostBoxCell) {
+                    grid[r][c] = 2; 
+                    dotCount++;
+                }
+            });
+            printToTerminal(`Maze complete. Total dots: ${dotCount}.`, 'info');
+            return grid;
+        }
+
+        // --- Utility Functions ---
+        function findStarts(mazeData) {
+            let playerStart = { r: 0, c: 0 };
+            
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (mazeData[r][c] === 3) {
+                        playerStart = { r, c };
+                        break; 
+                    }
+                }
+            }
+            return { playerStart, enemyStarts: enemyPositions }; 
+        }
+
+        function positionElement(el, r, c, elementWidth, elementHeight) {
+            const offsetX = (CELL_SIZE - elementWidth) / 2; 
+            const offsetY = (CELL_SIZE - elementHeight) / 2;
+            el.style.left = `${offsetX}px`;
+            el.style.top = `${offsetY}px`;
+        }
+        
+        // --- PELLET DELETION FIX ---
+        function clearDotFromCell(r, c) {
+            if (currentMaze[r][c] === 2) {
+                
+                const cell = document.getElementById(`cell-${r}-${c}`);
+                const dotEl = cell ? cell.querySelector('.dot') : null;
+
+                if (dotEl) {
+                    currentMaze[r][c] = 0; 
+                    
+                    dotEl.classList.add('eaten'); 
+
+                    dotEl.addEventListener('animationend', () => {
+                        if (dotEl.parentNode) {
+                            dotEl.remove(); 
+                        }
+                    }, { once: true }); 
+
+                    updateScore(10);
+                    printToTerminal(`Dot eaten at R:${r}, C:${c}.`, 'debug');
+
+                } else {
+                     currentMaze[r][c] = 0; 
+                     printToTerminal(`Warning: Dot found in data at R:${r}, C:${c}, but no element on screen. Fixing data state.`, 'warn');
+                }
+            }
+        }
+
+        // --- Game Setup and Leveling ---
+        function drawMaze() {
+            if (!container) return; 
+            container.innerHTML = '';
+            const boxStartR = BOX_CENTER_R - Math.floor(BOX_SIZE / 2);
+            const boxStartC = BOX_CENTER_C - Math.floor(BOX_SIZE / 2);
+
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.setAttribute('id', `cell-${r}-${c}`);
+
+                    if (currentMaze[r][c] === 1) { 
+                        cell.classList.add('wall');
+                    } else { 
+                        cell.classList.add('path');
+                        
+                        if ((r === WARP_ROW && (c === 0 || c === GRID_SIZE - 1)) || 
+                            (c === WARP_COL && (r === 0 || r === GRID_SIZE - 1))) {
+                            cell.classList.add('warp-path');
+                        }
+
+                        if (r >= boxStartR && r < boxStartR + BOX_SIZE && c >= boxStartC && c < boxStartC + BOX_SIZE) {
+                            cell.classList.add('ghost-box-border');
+                        }
+
+                        if (currentMaze[r][c] === 2) { 
+                            const dot = document.createElement('div');
+                            dot.classList.add('dot');
+                            cell.appendChild(dot);
+                        }
+                    }
+                    container.appendChild(cell);
+                }
+            }
+        }
+
+        function drawPlayer() {
+            let playerEl = document.getElementById('player'); 
+            
+            if (!playerEl) {
+                playerEl = document.createElement('div');
+                playerEl.classList.add('player');
+                playerEl.setAttribute('id', 'player');
+                
+                const playerEye = document.createElement('div');
+                playerEye.classList.add('eye');
+                playerEl.appendChild(playerEye);
+                
+                if (container) {
+                    container.appendChild(playerEl); 
+                } else {
+                    return; 
+                }
+            }
+            
+            playerEl.style.setProperty('--player-color', currentPlayerColor); 
+            if (isInvincible) {
+                playerEl.classList.add('rainbow');
+            } else {
+                playerEl.classList.remove('rainbow');
+            }
+            playerEl.setAttribute('data-direction', currentPlayerDirection); 
+            
+            if (playerPos.r >= 0 && playerPos.r < GRID_SIZE && playerPos.c >= 0 && playerPos.c < GRID_SIZE) {
+                 clearDotFromCell(playerPos.r, playerPos.c); 
+            }
+
+            const cellId = `cell-${playerPos.r}-${playerPos.c}`;
+            const targetCell = document.getElementById(cellId);
+            
+            const currentParent = playerEl.parentNode;
+
+            // Only move if the parent cell has changed or the player is not yet in a cell
+            if (currentParent !== targetCell || currentParent === container) {
+                if (currentParent && currentParent.removeChild) {
+                    currentParent.removeChild(playerEl);
+                }
+                if (targetCell) {
+                    targetCell.appendChild(playerEl);
+                } else {
+                    // This handles positioning if warps take player outside the visible grid
+                    if (currentParent !== container) {
+                        container.appendChild(playerEl);
+                    }
+                }
+            }
+            
+            // Reposition always
+            positionElement(playerEl, playerPos.r, playerPos.c, 36, 36); 
+            playerEl.style.position = 'absolute'; 
+        }
+
+        function drawEnemies() {
+            document.querySelectorAll('.enemy').forEach(el => el.remove());
+
+            enemyPositions.forEach((pos, index) => {
+                const enemyEl = document.createElement('div');
+                enemyEl.classList.add('enemy');
+                enemyEl.setAttribute('id', `enemy-${index}`);
+                
+                // Add ghost eyes and pupils
+                const leftEye = document.createElement('div');
+                leftEye.classList.add('enemy-eye', 'left');
+                const leftPupil = document.createElement('div');
+                leftPupil.classList.add('enemy-pupil');
+                leftEye.appendChild(leftPupil);
+                enemyEl.appendChild(leftEye);
+
+                const rightEye = document.createElement('div');
+                rightEye.classList.add('enemy-eye', 'right');
+                const rightPupil = document.createElement('div');
+                rightPupil.classList.add('enemy-pupil');
+                rightEye.appendChild(rightPupil);
+                enemyEl.appendChild(rightEye);
+
+                // Add middle leg for 3-wave skirt effect
+                const middleLeg = document.createElement('div');
+                middleLeg.classList.add('enemy-leg-middle');
+                enemyEl.appendChild(middleLeg);
+
+                positionElement(enemyEl, pos.r, pos.c, 33, 33); 
+                
+                const targetCell = document.getElementById(`cell-${pos.r}-${pos.c}`);
+                if (targetCell) {
+                    targetCell.appendChild(enemyEl);
+                }
+            });
+            updateScore(0);
+        }
+
+        function updateScore(points) {
+            score += points;
+            const numGhosts = enemyPositions.length;
+            if (scoreBoard) {
+                scoreBoard.textContent = `SCORE: ${score} | LEVEL: ${level} | GHOSTS: ${numGhosts}`;
+            }
+
+            let dotsLeft = currentMaze.flat().filter(cell => cell === 2).length;
+            if (dotsLeft === 0) {
+                nextLevel();
+            }
+        }
+
+        // --- Level Jump Fix: nextLevel() modified ---
+        function nextLevel() {
+            printToTerminal('Function: nextLevel() started.', 'info');
+            level++; // Increment the level by 1
+            
+            clearInterval(enemyInterval); // Pause the game
+            
+            // 1. Update popup content
+            popupTitle.textContent = "LEVEL CLEARED!";
+            // Make sure the message accurately reflects the *next* level
+            popupMessage.textContent = `Get ready for Level ${level}! Ghost count: ${Math.min(level, MAX_GHOSTS)}.`;
+            
+            // 2. Show the pop-up
+            levelClearPopup.style.display = 'flex';
+            
+            // *** IMPORTANT FIX: Removed updateScore(0) from here ***
+            // updateScore(0); // This was causing the level variable to potentially re-read score data if not careful
+        }
+
+        // --- Level Jump Fix: continueGame() modified ---
+        function continueGame() {
+            levelClearPopup.style.display = 'none';
+            
+            // Resume game flow
+            currentMaze = generateMaze(GRID_SIZE, GRID_SIZE);
+            const starts = findStarts(currentMaze);
+            playerPos = starts.playerStart;
+
+            drawMaze();
+            drawPlayer(); 
+            drawEnemies();
+
+            // The score display is updated here to show the new 'level' number.
+            updateScore(0); // Only call updateScore(0) here to refresh the UI
+
+            enemyInterval = setInterval(gameLoop, ENEMY_SPEED);
+            printToTerminal(`Level ${level} started. Ghost AI resumed.`, 'info');
+        }
+        
+        function killGhost(index = -1) {
+            if (enemyPositions.length === 0) {
+                printToTerminal('Error: No ghosts remaining to kill.', 'error');
+                return false;
+            }
+
+            let targetIndex;
+            let message;
+
+            if (index === -1) {
+                targetIndex = enemyPositions.length - 1;
+                message = `Successfully killed Ghost ${targetIndex} (Last ghost).`;
+            } else {
+                targetIndex = parseInt(index, 10);
+                if (isNaN(targetIndex) || targetIndex < 0 || targetIndex >= enemyPositions.length) {
+                    printToTerminal(`Error: Invalid ghost index '${index}'. Must be a number between 0 and ${enemyPositions.length - 1}.`, 'error');
+                    return false;
+                }
+                message = `Successfully killed Ghost ${targetIndex}.`;
+            }
+
+            enemyPositions.splice(targetIndex, 1);
+            enemyStates.splice(targetIndex, 1);
+
+            drawEnemies(); 
+
+            printToTerminal(message, 'warn');
+            return true;
+        }
+
+
+        // --- Movement and Collision Logic (Unchanged) ---
+
+        function movePlayer(dr, dc, direction) {
+            if (gameOver || isConsoleOpen) return;
+
+            const oldR = playerPos.r; 
+            const oldC = playerPos.c; 
+
+            let newR = oldR + dr;
+            let newC = oldC + dc;
+            
+            let moveIsBlocked = false;
+            let isWarping = false;
+            
+            if (newR === WARP_ROW && (newC < 0 || newC >= GRID_SIZE)) {
+                newC = (newC < 0) ? GRID_SIZE - 1 : 0;
+                isWarping = true;
+            } else if (newC === WARP_COL && (newR < 0 || newR >= GRID_SIZE)) {
+                newR = (newR < 0) ? GRID_SIZE - 1 : 0;
+                isWarping = true;
+            }
+
+            if (!isNoclip) {
+                if (!isWarping && (newR < 0 || newR >= GRID_SIZE || newC < 0 || newC >= GRID_SIZE || currentMaze[newR][newC] === 1)) {
+                    moveIsBlocked = true;
+                }
+            }
+            
+            if (isWarping || !moveIsBlocked) {
+                currentPlayerDirection = direction; 
+                
+                playerPos.r = newR;
+                playerPos.c = newC;
+                
+                drawPlayer(); 
+                
+                checkCollisions();
+            } else {
+                 printToTerminal(`Player move blocked by wall at R:${newR}, C:${newC}.`, 'debug');
+            }
+        }
+
+        function getTargetDirection(enemy, targetR, targetC) {
+            const rDiff = targetR - enemy.r;
+            const cDiff = targetC - enemy.c;
+
+            let dr = 0;
+            let dc = 0;
+
+            if (Math.abs(rDiff) > Math.abs(cDiff)) {
+                dr = Math.sign(rDiff);
+            } else if (Math.abs(cDiff) > 0) {
+                dc = Math.sign(cDiff);
+            }
+            return { dr, dc };
+        }
+        
+        function isStuckIn3x3(positions) {
+            if (positions.length < STUCK_CHECK_MOVES) return false;
+
+            let minR = Infinity;
+            let maxR = -Infinity;
+            let minC = Infinity;
+            let maxC = -Infinity;
+
+            positions.forEach(p => {
+                minR = Math.min(minR, p.r);
+                maxR = Math.max(maxR, p.r);
+                minC = Math.min(minC, p.c);
+                maxC = Math.max(maxC, p.c);
+            });
+
+            const rRange = maxR - minR;
+            const cRange = maxC - minC;
+
+            return rRange <= (STUCK_AREA_SIZE - 1) && cRange <= (STUCK_AREA_SIZE - 1);
+        }
+
+        function updateGhostPupils(enemyIndex, targetR, targetC) {
+            const enemyEl = document.getElementById(`enemy-${enemyIndex}`);
+            if (!enemyEl) return;
+
+            const leftPupil = enemyEl.querySelector('.enemy-eye.left .enemy-pupil');
+            const rightPupil = enemyEl.querySelector('.enemy-eye.right .enemy-pupil');
+            if (!leftPupil || !rightPupil) return;
+
+            const enemyPos = enemyPositions[enemyIndex];
+            if (!enemyPos) return;
+
+            const pupilRange = 2; // Increased range for larger ghost eyes
+
+            const dx = targetC - enemyPos.c;
+            const dy = targetR - enemyPos.r;
+
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            let moveX = 0;
+            let moveY = 0;
+            if (distance > 0) {
+                moveX = (dx / distance) * pupilRange;
+                moveY = (dy / distance) * pupilRange;
+            }
+            
+            leftPupil.style.transform = `translate(${moveX}px, ${moveY}px)`;
+            rightPupil.style.transform = `translate(${moveX}px, ${moveY}px)`;
+        }
+
+        function moveEnemy(index) {
+            const enemy = enemyPositions[index];
+            const state = enemyStates[index];
+            if (!enemy || gameOver) return;
+
+            if (state.delay > 0) {
+                state.delay--;
+                if (state.delay === 0) {
+                    printToTerminal(`Ghost ${index} released from box.`, 'info');
+                }
+                
+                if (enemy.r !== BOX_CENTER_R || enemy.c !== BOX_CENTER_C) {
+                    enemy.r = BOX_CENTER_R;
+                    enemy.c = BOX_CENTER_C;
+                    const enemyEl = document.getElementById(`enemy-${index}`);
+                    const boxCell = document.getElementById(`cell-${BOX_CENTER_R}-${BOX_CENTER_C}`);
+                    if (enemyEl && boxCell) {
+                        boxCell.appendChild(enemyEl);
+                        positionElement(enemyEl, BOX_CENTER_R, BOX_CENTER_C, 33, 33);
+                    }
+                }
+                updateGhostPupils(index, playerPos.r, playerPos.c); 
+                return; 
+            }
+            
+            const rDiff = playerPos.r - enemy.r;
+            const cDiff = playerPos.c - enemy.c;
+            const distance = Math.abs(rDiff) + Math.abs(cDiff); 
+
+            let dr = 0;
+            let dc = 0;
+            let moveAttempted = false;
+
+            let targetR = playerPos.r;
+            let targetC = playerPos.c;
+
+            if (state.forcedTarget) {
+                targetR = state.forcedTarget.r;
+                targetC = state.forcedTarget.c;
+
+                if (enemy.r === state.forcedTarget.r && enemy.c === state.forcedTarget.c) {
+                    printToTerminal(`Ghost ${index} reached forced target.`, 'debug');
+                    state.forcedTarget = null;
+                } else {
+                    ({ dr, dc } = getTargetDirection(enemy, targetR, targetC));
+                    moveAttempted = true;
+                }
+            } 
+            
+            if (!state.forcedTarget) {
+                if (distance <= CHASE_DISTANCE) {
+                    ({ dr, dc } = getTargetDirection(enemy, targetR, targetC));
+                    moveAttempted = true;
+                } else {
+                    const moves = [ { dr: 0, dc: 1 }, { dr: 0, dc: -1 }, { dr: 1, dc: 0 }, { dr: -1, dc: 0 } ];
+                    const randomMove = moves[Math.floor(Math.random() * moves.length)];
+                    dr = randomMove.dr;
+                    dc = randomMove.dc;
+                    moveAttempted = true;
+                }
+            }
+
+            let newR = enemy.r + dr;
+            let newC = enemy.c + dc;
+
+            let isWarping = false;
+            if (newR === WARP_ROW && (newC < 0 || newC >= GRID_SIZE)) {
+                newC = (newC < 0) ? GRID_SIZE - 1 : 0;
+                isWarping = true;
+            } else if (newC === WARP_COL && (newR < 0 || newR >= GRID_SIZE)) {
+                newR = (newR < 0) ? GRID_SIZE - 1 : 0;
+                isWarping = true;
+            }
+
+            let moveIsBlocked = !isWarping && (newR < 0 || newR >= GRID_SIZE || newC < 0 || newC >= GRID_SIZE || currentMaze[newR][newC] === 1);
+
+            if (moveIsBlocked && moveAttempted && !state.forcedTarget) {
+                const moves = [ { dr: 0, dc: 1 }, { dr: 0, dc: -1 }, { dr: 1, dc: 0 }, { dr: -1, dc: 0 } ];
+                let availableMoves = moves.filter(m => {
+                    const testR = enemy.r + m.dr;
+                    const testC = enemy.c + m.dc;
+                    return testR >= 0 && testR < GRID_SIZE && testC >= 0 && testC < GRID_SIZE && currentMaze[testR][testC] !== 1;
+                });
+
+                if (availableMoves.length > 0) {
+                    const randomMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+                    newR = enemy.r + randomMove.dr;
+                    newC = enemy.c + randomMove.dc;
+                    moveIsBlocked = false;
+                } else {
+                    printToTerminal(`Ghost ${index} is completely stuck.`, 'warn');
+                    return;
+                }
+            } else if (moveIsBlocked && state.forcedTarget) {
+                printToTerminal(`Ghost ${index} forced target blocked. Clearing target.`, 'warn');
+                state.forcedTarget = null; 
+                return;
+            }
+            
+            if (!moveIsBlocked) {
+                const oldR = enemy.r;
+                const oldC = enemy.c;
+
+                if (newR !== oldR || newC !== oldC) { 
+                    state.lastPositions.unshift({r: newR, c: newC}); 
+                }
+
+                if (state.lastPositions.length > STUCK_CHECK_MOVES) {
+                    state.lastPositions.pop(); 
+                }
+                
+                if (state.lastPositions.length === STUCK_CHECK_MOVES && isStuckIn3x3(state.lastPositions)) {
+                    printToTerminal(`Ghost ${index} detected stuck in 3x3 area. Forcing new target.`, 'warn');
+                    const pathCells = [];
+                    const minR = Math.min(...state.lastPositions.map(p => p.r));
+                    const maxR = Math.max(...state.lastPositions.map(p => p.r));
+                    const minC = Math.min(...state.lastPositions.map(p => p.c));
+                    const maxC = Math.max(...state.lastPositions.map(p => p.c));
+
+                    for (let r = 0; r < GRID_SIZE; r++) {
+                        for (let c = 0; c < GRID_SIZE; c++) {
+                            const isOutsideStuckZone = (r < minR || r > maxR || c < minC || c > maxC);
+                            if (currentMaze[r][c] !== 1 && isOutsideStuckZone) { 
+                                pathCells.push({ r, c });
+                            }
+                        }
+                    }
+
+                    if (pathCells.length > 0) {
+                        const randomIndex = Math.floor(Math.random() * pathCells.length);
+                        state.forcedTarget = pathCells[randomIndex];
+                        printToTerminal(`Ghost ${index} new target set to R:${state.forcedTarget.r}, C:${state.forcedTarget.c}.`, 'warn');
+                        state.lastPositions = [{r: newR, c: newC}]; 
+                    }
+                }
+                
+                const oldCell = document.getElementById(`cell-${oldR}-${oldC}`);
+                const enemyEl = document.getElementById(`enemy-${index}`);
+                if (enemyEl && oldCell) { 
+                    oldCell.removeChild(enemyEl);
+                }
+
+                enemy.r = newR;
+                enemy.c = newC;
+                
+                const newCell = document.getElementById(`cell-${newR}-${newC}`);
+                if (newCell) {
+                    newCell.appendChild(enemyEl);
+                    positionElement(enemyEl, newR, newC, 33, 33); 
+                }
+
+                updateGhostPupils(index, targetR, targetC); 
+                checkCollisions();
+            }
+        }
+
+        function checkCollisions() {
+            if (isInvincible) return; 
+            
+            enemyPositions.forEach((enemy, index) => {
+                if (playerPos.r === enemy.r && playerPos.c === enemy.c) {
+                    printToTerminal(`Collision detected! Player at R:${playerPos.r}, C:${playerPos.c} with Ghost ${index}.`, 'error');
+                    endGame("💥 GAME OVER! YOU WERE CAUGHT. 💥");
+                }
+            });
+        }
+
+        function endGame(message) {
+            printToTerminal('Function: endGame() called.', 'error');
+            gameOver = true;
+            if (scoreBoard) {
+                scoreBoard.textContent = message + ` FINAL SCORE: ${score} | LEVEL: ${level}`;
+            }
+            clearInterval(enemyInterval);
+            document.removeEventListener('keydown', handleKeyDown);
+        }
+        
+        // --- CONSOLE LOGIC (Unchanged) ---
+        function toggleConsole() {
+            isConsoleOpen = !isConsoleOpen;
+            if (isConsoleOpen) {
+                if (debugConsole) {
+                    debugConsole.style.display = 'block';
+                    debugInput.focus();
+                }
+                clearInterval(enemyInterval); 
+                printToTerminal('DEBUG CONSOLE OPEN. Game paused.', 'info');
+            } else {
+                if (debugConsole) {
+                    debugConsole.style.display = 'none';
+                }
+                if (debugInput) {
+                    debugInput.value = '';
+                }
+                if (!gameOver) { 
+                    enemyInterval = setInterval(gameLoop, ENEMY_SPEED);
+                }
+                printToTerminal('DEBUG CONSOLE CLOSED. Game resumed.', 'info');
+            }
+        }
+
+        function executeCommand(command) {
+            const parts = command.toLowerCase().trim().split(/\s+/);
+            const cmd = parts[0];
+            const arg = parts[1];
+
+            let message = '';
+            let type = 'info';
+
+            switch (cmd) {
+                case 'rainbow':
+                    isInvincible = !isInvincible;
+                    if (isInvincible) {
+                         currentPlayerColor = 'var(--pacman-yellow-base)'; 
+                    }
+                    drawPlayer(); 
+                    message = `Invincibility (Rainbow Mode) ${isInvincible ? 'ENABLED' : 'DISABLED'}.`;
+                    type = isInvincible ? 'warn' : 'info';
+                    break;
+                case 'noclip':
+                    isNoclip = !isNoclip;
+                    message = `Noclip ${isNoclip ? 'ENABLED' : 'DISABLED'}.`;
+                    type = isNoclip ? 'warn' : 'info';
+                    break;
+                case 'setcolor':
+                    if (arg) {
+                        const colorCode = COLOR_PALETTE[arg];
+                        if (colorCode) {
+                            currentPlayerColor = colorCode;
+                            isInvincible = false; 
+                            drawPlayer();
+                            message = `Player color set to ${arg.toUpperCase()}. Rainbow disabled.`;
+                        } else {
+                            message = `Error: Unknown color '${arg}'. Try: ${Object.keys(COLOR_PALETTE).join(', ')}.`;
+                            type = 'error';
+                        }
+                    } else {
+                        message = 'Error: Missing color name. Usage: setcolor <color_name>';
+                        type = 'error';
+                    }
+                    break;
+                case 'killghost':
+                    if (arg) {
+                         if (!killGhost(arg)) return; 
+                    } else {
+                        killGhost();
+                    }
+                    return; 
+                case 'help':
+                    message = 'Commands:\n - rainbow (toggle invincibility/visual)\n - noclip (toggle wall passing)\n - setcolor <color_name> (e.g., red, lime)\n - killghost [index] (deletes ghost by index (0, 1, 2...) or the last ghost if no index given).';
+                    type = 'info';
+                    break;
+                default:
+                    message = `Error: Unknown command: '${cmd}'. Type 'help' for a list of commands.`;
+                    type = 'error';
+                    break;
+            }
+            
+            printToTerminal(`> ${command}`, 'debug'); 
+            printToTerminal(message, type); 
+            if (debugInput) {
+                debugInput.value = '';
+            }
+        }
+
+
+        // --- Event Listener and Game Loop ---
+        function gameLoop() {
+            enemyStates.forEach((_, index) => moveEnemy(index));
+        }
+
+        function handleKeyDown(event) {
+            if (event.key === '`' || event.key === '~') { 
+                event.preventDefault(); 
+                toggleConsole();
+                return;
+            }
+
+            if (isConsoleOpen) {
+                if (event.key === 'Enter') {
+                    executeCommand(debugInput.value);
+                    debugInput.focus();
+                }
+                return;
+            }
+            
+            // Block controls if pop-up is visible
+            if (gameOver || levelClearPopup.style.display !== 'none') return;
+
+            switch (event.key) {
+                case 'ArrowUp': movePlayer(-1, 0, 'up'); break; 
+                case 'ArrowDown': movePlayer(1, 0, 'down'); break; 
+                case 'ArrowLeft': movePlayer(0, -1, 'left'); break; 
+                case 'ArrowRight': movePlayer(0, 1, 'right'); break; 
+            }
+        }
+
+        // Initialize Game
+        function initGame() {
+            printToTerminal('Function: initGame() starting...', 'info');
+            
+            if (!container || !terminalOutput) {
+                console.error("Critical DOM elements not found. Stopping initialization.");
+                return;
+            }
+
+            currentMaze = generateMaze(GRID_SIZE, GRID_SIZE);
+            const starts = findStarts(currentMaze);
+            playerPos = starts.playerStart;
+            currentPlayerColor = COLOR_PALETTE.yellow;
+
+            // Set initial grid size
+            container.style.gridTemplateColumns = `repeat(${GRID_SIZE}, ${CELL_SIZE}px)`;
+            container.style.gridTemplateRows = `repeat(${GRID_SIZE}, ${CELL_SIZE}px)`;
+
+            drawMaze();
+            drawPlayer();
+            drawEnemies();
+            updateScore(0);
+            
+            document.addEventListener('keydown', handleKeyDown);
+            popupButton.addEventListener('click', continueGame); // Attach button listener
+
+            enemyInterval = setInterval(gameLoop, ENEMY_SPEED);
+            printToTerminal('Game initialized successfully. Press ~ to open the console.', 'info');
+        }
+
+        window.onload = initGame; 
+
+    </script>
+</body>
+</html>
